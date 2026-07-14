@@ -1,38 +1,120 @@
-# FastAPI + React (TypeScript) Starter
+# Explications
 
-A minimal full-stack scaffold:
+## Mise en contexte
 
-- **backend/** — Python FastAPI, with CORS configured for the frontend dev server
-- **frontend/** — React + TypeScript, built with Vite
+Sachant que l'épreuve était le développement d'une application avec React Typescript comme frontend et Python FastAPI comme backend, j'ai préparé un
+"hello world" avec ce setup. 
 
-## Quick start
+## Frontend
 
-**1. Backend**
+Je n'ai pas du tout touché au frontend pendant l'épreuve. Ce qu'il y a dans le repo est seulement le "hello world".
 
-```bash
+## Backend
+
+### Utilisation
+
+#### Installation
+
+Sur Ubuntu:
+
+```shell
+sudo apt install sqlite3
 cd backend
-python -m venv venv
-source venv/bin/activate
+python3 -m venv .venv
+source .venv/bin/activate
 pip install -r requirements.txt
+```
+
+#### Lancer le serveur
+
+La BD est formatté au lancement du serveur:
+
+```shell
 uvicorn app.main:app --reload --port 8000
 ```
 
-**2. Frontend** (in a second terminal)
+Il y a un script pour populer quelques utilisateurs. Il faut rouler dans
+un autre shell:
 
-```bash
-cd frontend
-npm install
-npm run dev
+```shell
+sqlite3 monopoly.db < tools/seed_users.sql
 ```
 
-Open http://localhost:5173 — the page calls the backend's `/api/health`
-endpoint and shows the result, confirming the two sides are wired up
-correctly. API docs are at http://localhost:8000/docs.
+#### Appels API
 
-## Next steps
+La collection Postman `starter-backend.postman_collection.json` contient les appels pour:
+- Lister les utilisateurs
+- Lister les parties existantes
+- Creéer une partie
+- Initilialzer une partie (plus ou moins fonctionnel)
 
-- Add real routes/models in `backend/app/main.py` (split into
-  `app/routers/` as it grows)
-- Add a database (SQLite/PostgreSQL via SQLAlchemy, or your ORM of choice)
-- Add routing on the frontend (e.g. `react-router-dom`) as you add pages
-- Add auth if needed (e.g. JWT via `fastapi-users` or a custom flow)
+### Base de données
+
+__Utilisateurs:__
+
+Il y a une distinction entre `User` et `Player`. Le `User` est l'humain. Le `Player` est l'humain dans le contexte d'une partie. L'humain peut donc faire partie de plusieurs parties en parallèles.
+
+```mermaid
+erDiagram
+  u[User] {
+    string username
+    string email
+    string password
+    bool is_active
+    datetime created_at
+  }
+  p[Player] {
+    string name
+    int turn_order
+  }
+  g[Game] {
+    string join_code
+    string status
+    datetime created_at
+    Player created_by
+  }
+  u ||--o{ p : is
+  g ||--o{ p : "is playing"
+```
+
+__Parties:__
+
+Le court d'une partie est représenté par une série de `GameState`. Les `GameState` sont séparés par des `DiceRoll`. La situation des joueurs à une étape quelconque de la partie, ou d'un `GameState` est représenté par un `PlayerGameState`. Ceci permet de reconstruire toute l'historique d'une partie et de facilement la mettre de côté et de la reprendre plus tard.
+
+```mermaid
+erDiagram
+g[Game] {
+  string join_code
+  string status
+  datetime created_at
+  Player created_by
+}
+gs[GameState] {
+  datetime created_at
+  Player current_turn_player_id
+}
+ps[PlayerGameState] {
+  int balance
+  int position
+  bool in_jail
+  bool is_bankrupt
+}
+dr[DiceRoll] {
+  datetime created_at
+  Player player_id
+  int result
+}
+g ||--o{ gs : has
+gs ||--|{ ps : contains
+gs ||--|| dr : has
+```
+
+### Ce qu'il manque
+
+- Couleurs (object) des joueurs (soulier, voiture, dée de couture, etc.)
+- Les propriétés des joueurs
+- Les appels API pour fair avancer la partie (un appel `dice-roll` qui fait avancer les joueurs et gère les détails: Mise en prison, détermine les loyers, distribue le revenue en passant GO, etc.)
+- Lien entre `GameState` et le `DiceRoll` qui fait passer au prochain `GameState`
+- Tout le frontend
+- Tests
+- Les transactions: J'aurais sûrement créer une table `Transaction` pour représenter les échanges d'argent et l'achat de propriétés
